@@ -1,0 +1,564 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>Control Gastos Casa Rupi</title>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+
+*{
+    box-sizing:border-box;
+    font-family:Arial,sans-serif;
+}
+
+body{
+    margin:10px;
+    background:#f2f4f7;
+}
+
+h1{
+    text-align:center;
+    color:#2c3e50;
+}
+
+.card{
+    background:white;
+    padding:15px;
+    border-radius:12px;
+    margin-bottom:15px;
+    box-shadow:0 2px 8px rgba(0,0,0,.15);
+}
+
+input,
+select,
+button{
+    width:100%;
+    padding:12px;
+    margin-top:8px;
+    border-radius:8px;
+    border:1px solid #ccc;
+    font-size:16px;
+}
+
+button{
+    border:none;
+    color:white;
+    cursor:pointer;
+}
+
+.btn-guardar{background:#3498db;}
+.btn-whatsapp{background:#25D366;}
+.btn-csv{background:#27ae60;}
+.btn-pdf{background:#f39c12;}
+.btn-borrar{background:#e74c3c;}
+
+.resumen{
+    display:flex;
+    gap:10px;
+    flex-wrap:wrap;
+}
+
+.info{
+    flex:1;
+    min-width:120px;
+    text-align:center;
+    background:#f5f5f5;
+    padding:10px;
+    border-radius:10px;
+    font-weight:bold;
+}
+
+.total{
+    text-align:center;
+    font-size:30px;
+    color:#27ae60;
+    font-weight:bold;
+}
+
+table{
+    width:100%;
+    border-collapse:collapse;
+}
+
+th{
+    background:#3498db;
+    color:white;
+}
+
+th,td{
+    border:1px solid #ddd;
+    padding:8px;
+    text-align:center;
+}
+
+canvas{
+    max-height:350px;
+}
+
+progress{
+    width:100%;
+    height:25px;
+}
+
+@media(max-width:600px){
+
+    body{
+        margin:5px;
+    }
+
+    table{
+        font-size:12px;
+    }
+}
+
+</style>
+
+</head>
+<body>
+
+<h1>🏠 Control Gastos Casa Rupi</h1>
+
+<div class="card">
+
+<h3>💰 Presupuesto Mensual</h3>
+
+<input
+type="number"
+id="presupuesto"
+placeholder="Introduce presupuesto mensual (€)">
+
+<button
+class="btn-guardar"
+onclick="guardarPresupuesto()">
+Guardar Presupuesto
+</button>
+
+<br><br>
+
+<div class="resumen">
+
+<div class="info">
+Presupuesto<br>
+€ <span id="presupuestoActual">0.00</span>
+</div>
+
+<div class="info">
+Disponible<br>
+€ <span id="disponible">0.00</span>
+</div>
+
+</div>
+
+<br>
+
+<progress
+id="barraPresupuesto"
+value="0"
+max="100">
+</progress>
+
+<p id="porcentajeUso">
+0% utilizado
+</p>
+
+</div>
+
+<div class="card">
+
+<input type="date" id="fecha">
+
+<select id="categoria">
+<option>Alimentación</option>
+<option>Luz</option>
+<option>Agua</option>
+<option>Gas</option>
+<option>Internet</option>
+<option>Hipoteca/Alquiler</option>
+<option>Transporte</option>
+<option>Mascotas</option>
+<option>Ocio</option>
+<option>Otros</option>
+</select>
+
+<input
+type="text"
+id="concepto"
+placeholder="Concepto">
+
+<input
+type="number"
+id="importe"
+step="0.01"
+placeholder="Importe (€)">
+
+<button
+class="btn-guardar"
+onclick="agregarGasto()">
+➕ Añadir gasto
+</button>
+
+</div>
+
+<div class="card">
+
+<div class="total">
+€ <span id="total">0.00</span>
+</div>
+
+</div>
+
+<div class="card">
+
+<canvas id="grafica"></canvas>
+
+</div>
+
+<div class="card">
+
+<button
+class="btn-whatsapp"
+onclick="enviarWhatsapp()">
+📱 Enviar resumen WhatsApp
+</button>
+
+<br><br>
+
+<button
+class="btn-pdf"
+onclick="imprimirDatos()">
+🖨️ Imprimir / PDF
+</button>
+
+<br><br>
+
+<button
+class="btn-csv"
+onclick="exportarCSV()">
+📊 Exportar CSV
+</button>
+
+<br><br>
+
+<button
+class="btn-borrar"
+onclick="borrarTodo()">
+🗑️ Borrar Historial
+</button>
+
+</div>
+
+<div class="card">
+
+<table>
+
+<thead>
+<tr>
+<th>Fecha</th>
+<th>Categoría</th>
+<th>Concepto</th>
+<th>Importe (€)</th>
+</tr>
+</thead>
+
+<tbody id="tablaGastos"></tbody>
+
+</table>
+
+</div>
+
+<script>
+
+let gastos =
+JSON.parse(
+localStorage.getItem("gastosRupi")
+) || [];
+
+let presupuesto =
+JSON.parse(
+localStorage.getItem("presupuestoRupi")
+) || 0;
+
+let grafica=null;
+
+document.getElementById("fecha").value=
+new Date().toISOString().split("T")[0];
+
+document.getElementById("presupuesto").value=
+presupuesto;
+
+mostrarGastos();
+
+function guardar(){
+
+localStorage.setItem(
+"gastosRupi",
+JSON.stringify(gastos)
+);
+
+}
+
+function guardarPresupuesto(){
+
+presupuesto =
+parseFloat(
+document.getElementById("presupuesto").value
+) || 0;
+
+localStorage.setItem(
+"presupuestoRupi",
+JSON.stringify(presupuesto)
+);
+
+actualizarPresupuesto();
+
+}
+
+function agregarGasto(){
+
+const fecha=
+document.getElementById("fecha").value;
+
+const categoria=
+document.getElementById("categoria").value;
+
+const concepto=
+document.getElementById("concepto").value.trim();
+
+const importe=
+parseFloat(
+document.getElementById("importe").value
+);
+
+if(!concepto || !importe){
+
+alert("Completa todos los campos");
+return;
+
+}
+
+gastos.push({
+fecha,
+categoria,
+concepto,
+importe
+});
+
+guardar();
+
+mostrarGastos();
+
+document.getElementById("concepto").value="";
+document.getElementById("importe").value="";
+
+}
+
+function mostrarGastos(){
+
+const tabla=
+document.getElementById("tablaGastos");
+
+tabla.innerHTML="";
+
+let total=0;
+
+gastos.forEach(g=>{
+
+total+=g.importe;
+
+tabla.innerHTML+=`
+<tr>
+<td>${g.fecha}</td>
+<td>${g.categoria}</td>
+<td>${g.concepto}</td>
+<td>${g.importe.toFixed(2)}</td>
+</tr>`;
+
+});
+
+document.getElementById("total")
+.textContent=total.toFixed(2);
+
+actualizarPresupuesto();
+actualizarGrafica();
+
+}
+
+function actualizarPresupuesto(){
+
+const total=
+gastos.reduce(
+(s,g)=>s+g.importe,
+0
+);
+
+const disponible=
+presupuesto-total;
+
+const porcentaje=
+presupuesto>0
+? (total/presupuesto)*100
+: 0;
+
+document.getElementById(
+"presupuestoActual"
+).textContent=
+presupuesto.toFixed(2);
+
+document.getElementById(
+"disponible"
+).textContent=
+disponible.toFixed(2);
+
+document.getElementById(
+"porcentajeUso"
+).textContent=
+porcentaje.toFixed(1)+"% utilizado";
+
+document.getElementById(
+"barraPresupuesto"
+).value=
+Math.min(100,porcentaje);
+
+}
+
+function actualizarGrafica(){
+
+const datos={};
+
+gastos.forEach(g=>{
+
+if(!datos[g.fecha]){
+datos[g.fecha]=0;
+}
+
+datos[g.fecha]+=g.importe;
+
+});
+
+const fechas=
+Object.keys(datos).sort();
+
+const importes=
+fechas.map(f=>datos[f]);
+
+if(grafica){
+grafica.destroy();
+}
+
+grafica=
+new Chart(
+document.getElementById("grafica"),
+{
+type:"line",
+data:{
+labels:fechas,
+datasets:[{
+label:"Gasto diario (€)",
+data:importes,
+borderColor:"#3498db",
+backgroundColor:"rgba(52,152,219,.2)",
+fill:true,
+tension:0.3
+}]
+}
+}
+);
+
+}
+
+function exportarCSV(){
+
+let csv=
+"Fecha,Categoria,Concepto,Importe\n";
+
+gastos.forEach(g=>{
+
+csv +=
+`${g.fecha},${g.categoria},${g.concepto},${g.importe}\n`;
+
+});
+
+const blob=
+new Blob([csv],
+{type:"text/csv"});
+
+const a=
+document.createElement("a");
+
+a.href=
+URL.createObjectURL(blob);
+
+a.download=
+"gastos_casa_rupi.csv";
+
+a.click();
+
+}
+
+function imprimirDatos(){
+
+window.print();
+
+}
+
+function enviarWhatsapp(){
+
+const total=
+gastos.reduce(
+(s,g)=>s+g.importe,
+0
+);
+
+let mensaje=
+`🏠 CONTROL GASTOS CASA RUPI
+
+💰 Presupuesto: € ${presupuesto.toFixed(2)}
+💸 Gastado: € ${total.toFixed(2)}
+✅ Disponible: € ${(presupuesto-total).toFixed(2)}
+
+`;
+
+gastos.forEach(g=>{
+
+mensaje+=
+`${g.fecha}
+${g.categoria}
+${g.concepto}
+€ ${g.importe.toFixed(2)}
+
+`;
+
+});
+
+window.open(
+"https://wa.me/?text="+
+encodeURIComponent(mensaje),
+"_blank"
+);
+
+}
+
+function borrarTodo(){
+
+if(confirm("¿Borrar todos los gastos?")){
+
+gastos=[];
+
+localStorage.removeItem(
+"gastosRupi"
+);
+
+mostrarGastos();
+
+}
+
+}
+
+</script>
+
+</body>
+</html>
